@@ -1,4 +1,5 @@
 import type { CodeHotspotsReport, Hotspot } from "./analyze.js"
+import { glossaryStyles, glossaryTerm } from "../../render/glossary.js"
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;")
@@ -30,16 +31,17 @@ export function renderCodeHotspotsReport(data: CodeHotspotsReport): string {
     section { margin-top: 2rem; } .table-wrap { overflow-x: auto; border: 1px solid #384452; border-radius: .75rem; }
     table { width: 100%; border-collapse: collapse; min-width: 640px; } th, td { padding: .7rem .8rem; border-bottom: 1px solid #303b47; text-align: right; }
     th:first-child, td:first-child { text-align: left; } thead { background: #1b222b; } tbody tr:last-child > * { border-bottom: 0; }
-    .empty { color: #aab5c2; text-align: center; } .notice { padding: 1rem; border-left: 3px solid #91c8ff; background: #171d25; color: #c5d0dc; }
+     .empty { color: #aab5c2; text-align: center; } .notice { padding: 1rem; border-left: 3px solid #91c8ff; background: #171d25; color: #c5d0dc; }
+     ${glossaryStyles}
   </style>
 </head>
 <body>
   <header><h1>Code hotspots</h1><p class="muted">${escapeHtml(data.repository)} · history through ${escapeHtml(data.asOf ?? "no collected commits")}</p></header>
-  <p class="notice">Hotspots show where collected file changes are concentrated; they are not defect, risk, or individual-performance scores. Churn is added plus deleted lines. Directory rows include changes from all descendant paths, so directory totals overlap.</p>
+  <p class="notice">${glossaryTerm("hotspot", "Hotspots")} show where collected file changes are concentrated; they are not defect, risk, or individual-performance scores. ${glossaryTerm("churn", "Churn")} is added plus deleted lines. Directory rows include changes from all descendant paths, so directory totals overlap.</p>
   <div class="cards">
     <article class="card"><span>Commits with file changes</span><strong>${data.commitCount}</strong></article>
     <article class="card"><span>Changed files</span><strong>${data.fileCount}</strong></article>
-    <article class="card"><span>File-change events</span><strong>${data.fileChangeCount}</strong></article>
+    <article class="card"><span>${glossaryTerm("file-change event", "File-change events")}</span><strong>${data.fileChangeCount}</strong></article>
     <article class="card"><span>Added / deleted lines</span><strong>${data.totalAdditions} / ${data.totalDeletions}</strong></article>
     <article class="card"><span>Total churn</span><strong>${data.totalChurn}</strong></article>
   </div>

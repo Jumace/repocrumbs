@@ -1,4 +1,5 @@
 import type { PullRequestFlowReport } from "./analyze.js"
+import { glossaryStyles, glossaryTerm } from "../../render/glossary.js"
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
@@ -13,10 +14,10 @@ function distributionCards(
   values: PullRequestFlowReport["completed"]
 ): string {
   return `<section><h2>${title}</h2><div class="cards">
-    <article><span>PRs measured</span><strong>${values.count}</strong></article>
-    <article><span>Median</span><strong>${formatDays(values.median)}</strong></article>
-    <article><span>75th percentile</span><strong>${formatDays(values.p75)}</strong></article>
-    <article><span>90th percentile</span><strong>${formatDays(values.p90)}</strong></article>
+    <article><span>${glossaryTerm("sample size", "PRs measured")}</span><strong>${values.count}</strong></article>
+    <article><span>${glossaryTerm("median", "Median")}</span><strong>${formatDays(values.median)}</strong></article>
+    <article><span>${glossaryTerm("p75", "75th percentile")}</span><strong>${formatDays(values.p75)}</strong></article>
+    <article><span>${glossaryTerm("p90", "90th percentile")}</span><strong>${formatDays(values.p90)}</strong></article>
   </div></section>`
 }
 
@@ -39,6 +40,7 @@ export function renderPullRequestFlowReport(data: PullRequestFlowReport): string
     article span, article strong { display: block; } article strong { font-size: 1.35rem; margin-top: .35rem; }
     .notice { padding: 1rem; border-left: 3px solid #91c8ff; background: #171d25; color: #c5d0dc; }
     .excluded { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #384452; }
+    ${glossaryStyles}
   </style>
 </head>
 <body>
@@ -46,12 +48,12 @@ export function renderPullRequestFlowReport(data: PullRequestFlowReport): string
     <h1>PR flow</h1>
     <p class="muted">${escapeHtml(data.repository)} · PRs created ${escapeHtml(data.start)} through ${escapeHtml(data.end)} · measured as of ${escapeHtml(data.asOf)}</p>
   </header>
-  <p class="notice">Completed duration is creation-to-closure for PRs in this creation-date cohort that were closed by the period end. Open age is measured at period end; PRs closed after the period end are treated as open at that cutoff. This is PR flow, not DORA production lead time.</p>
-  ${distributionCards("Completed PR duration", data.completed)}
+  <p class="notice">Completed duration is creation-to-closure for PRs in this ${glossaryTerm("PR creation-date cohort", "creation-date cohort")} that were closed by the period end. ${glossaryTerm("open age", "Open age")} is measured at period end; PRs closed after the period end are treated as open at that cutoff. This is ${glossaryTerm("PR flow")}, not DORA production lead time.</p>
+  ${distributionCards(glossaryTerm("completed PR duration", "Completed PR duration"), data.completed)}
   <section>
     <h2>Open at period end</h2>
     <p class="muted">${data.openAtEnd.count} PR${data.openAtEnd.count === 1 ? "" : "s"} in the cohort were still open at the cutoff.</p>
-    ${distributionCards("Age of open PRs", data.openAtEnd.ageDays)}
+    ${distributionCards(glossaryTerm("open age", "Age of open PRs"), data.openAtEnd.ageDays)}
   </section>
   <p class="excluded">Cohort size: ${data.cohortCount}. Excluded records — missing/invalid creation timestamp: ${data.excluded.missingCreatedAt}; invalid closure timestamp: ${data.excluded.invalidClosureTimestamp}; invalid duration: ${data.excluded.invalidDuration}.</p>
 </body>

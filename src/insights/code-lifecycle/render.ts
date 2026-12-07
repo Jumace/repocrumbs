@@ -1,4 +1,5 @@
 import type { CodeLifecycleReport, LifecycleGroup, LifecycleMetrics } from "./analyze.js"
+import { glossaryStyles, glossaryTerm } from "../../render/glossary.js"
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;")
@@ -26,7 +27,8 @@ function rateBar(label: string, value: number | null, count: number, eligible: n
   const width = validRate === null ? 0 : validRate * 100
   const shown = validRate === null ? "—" : `${Math.round(width)}%`
   const accessibleValue = validRate === null ? "not available" : shown
-  return `<div class="bar-row"><span class="bar-label">${label}</span><div class="bar-track" role="img" aria-label="${escapeHtml(label)}: ${accessibleValue}"><span class="bar-fill ${color}" style="width:${width}%"></span></div><strong>${shown}</strong><small>${formatNumber(count)}/${formatNumber(eligible)} eligible</small></div>`
+  const accessibleLabel = label.replace(/<[^>]*>/g, "")
+  return `<div class="bar-row"><span class="bar-label">${label}</span><div class="bar-track" role="img" aria-label="${escapeHtml(accessibleLabel)}: ${accessibleValue}"><span class="bar-fill ${color}" style="width:${width}%"></span></div><strong>${shown}</strong><small>${formatNumber(count)}/${formatNumber(eligible)} ${glossaryTerm("eligible")}</small></div>`
 }
 
 function windowSection(metrics: LifecycleMetrics, windows: readonly number[]): string {
@@ -34,7 +36,7 @@ function windowSection(metrics: LifecycleMetrics, windows: readonly number[]): s
     const key = String(days)
     const changed = metrics.changedWithinDays[key] ?? { eligible: 0, changed: 0, rate: null }
     const surviving = metrics.survivalDays[key] ?? { eligible: 0, surviving: 0, rate: null }
-    return `<section class="window"><h4>${formatNumber(days)} days</h4>${rateBar("Changed", changed.rate, changed.changed, changed.eligible, "changed")}${rateBar("Surviving", surviving.rate, surviving.surviving, surviving.eligible, "surviving")}</section>`
+    return `<section class="window"><h4>${formatNumber(days)} days</h4>${rateBar(glossaryTerm("changed-within rate", "Changed"), changed.rate, changed.changed, changed.eligible, "changed")}${rateBar(glossaryTerm("surviving", "Surviving"), surviving.rate, surviving.surviving, surviving.eligible, "surviving")}</section>`
   }).join("")
   return `<div class="windows">${rows}</div>`
 }
@@ -65,8 +67,8 @@ function section(title: string, metrics: LifecycleMetrics, cohorts: LifecycleGro
     <h2>${title}</h2>
     <div class="cards">
       ${metricCard("Entities observed", formatNumber(metrics.population), "introduced lines or functions")}
-      ${metricCard("Median time to first change", median, `p75 ${p75} · p90 ${p90}`)}
-      ${metricCard("Average revisions", formatNumber(metrics.averageRevisions), "later edits/removals per entity")}
+      ${metricCard(glossaryTerm("median", "Median time to first change"), median, `${glossaryTerm("p75")} ${p75} · ${glossaryTerm("p90")} ${p90}`)}
+      ${metricCard(glossaryTerm("average revisions", "Average revisions"), formatNumber(metrics.averageRevisions), "later edits/removals per tracked entity")}
       ${metricCard("Changed entities", formatNumber(metrics.timeToFirstChangeDays.count), "entities with a recorded later change")}
     </div>
     <h3>Change and survival by age</h3>
@@ -104,6 +106,7 @@ export function renderCodeLifecycleReport(data: CodeLifecycleReport): string {
     th:first-child, td:first-child { text-align: left; } .table-scroll { overflow-x: auto; margin-top: 12px; }
     details { margin: 12px 0; } summary { cursor: pointer; font-weight: 650; } details table { margin-top: 12px; min-width: 760px; }
     .empty { text-align: center !important; color: #9baabc; } footer { color: #9baabc; border-top: 1px solid #2b3949; margin-top: 3rem; padding-top: 1rem; }
+    ${glossaryStyles}
   </style>
 </head>
 <body>

@@ -3,6 +3,7 @@ import type {
   FirstHumanReviewLatency,
   ReviewFeedbackReport
 } from "./analyze.js"
+import { glossaryStyles, glossaryTerm } from "../../render/glossary.js"
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
@@ -18,10 +19,10 @@ function distribution(
   noResponseLabel: string
 ): string {
   return `<section><h2>${title}</h2><div class="cards">
-    <article><span>PRs with response</span><strong>${metric.count}</strong></article>
-    <article><span>Median</span><strong>${days(metric.median)}</strong></article>
-    <article><span>75th percentile</span><strong>${days(metric.p75)}</strong></article>
-    <article><span>90th percentile</span><strong>${days(metric.p90)}</strong></article>
+    <article><span>${glossaryTerm("sample size", "PRs with response")}</span><strong>${metric.count}</strong></article>
+    <article><span>${glossaryTerm("median", "Median")}</span><strong>${days(metric.median)}</strong></article>
+    <article><span>${glossaryTerm("p75", "75th percentile")}</span><strong>${days(metric.p75)}</strong></article>
+    <article><span>${glossaryTerm("p90", "90th percentile")}</span><strong>${days(metric.p90)}</strong></article>
     <article><span>${noResponseLabel}</span><strong>${"noReviewCount" in metric ? metric.noReviewCount : metric.noApprovalCount}</strong></article>
   </div></section>`
 }
@@ -43,11 +44,12 @@ export function renderReviewFeedbackReport(data: ReviewFeedbackReport): string {
     article { padding: 1rem; border: 1px solid #384452; border-radius: .75rem; background: #1b222b; }
     article span, article strong { display: block; } article strong { font-size: 1.3rem; margin-top: .35rem; }
     .notice { padding: 1rem; border-left: 3px solid #91c8ff; background: #171d25; color: #c5d0dc; }
+    ${glossaryStyles}
   </style>
 </head>
 <body>
   <header><h1>Review feedback</h1><p class="muted">${escapeHtml(data.repository)} · PRs created ${escapeHtml(data.start)} through ${escapeHtml(data.end)} · as of ${escapeHtml(data.asOf)}</p></header>
-  <p class="notice">Measures time from PR creation to the first submitted review by a human other than the PR author, and to the first human approval. Pending and dismissed reviews, bots, and self-reviews are excluded. These are review-feedback signals, not individual performance measures.</p>
+  <p class="notice">Measures time from PR creation to the ${glossaryTerm("first human review")} and to the ${glossaryTerm("first human approval")}. Pending and dismissed reviews, bots, and self-reviews are excluded. These are review-feedback signals, not individual performance measures.</p>
   <p class="muted">Cohort: ${data.cohortCount} PRs. Missing review data: ${data.excluded.missingReviewData}; missing/invalid creation timestamps: ${data.excluded.missingCreatedAt}.</p>
   ${distribution("Time to first human review", data.firstHumanReview, "No human review by cutoff")}
   ${distribution("Time to first human approval", data.firstHumanApproval, "No approval by cutoff")}
