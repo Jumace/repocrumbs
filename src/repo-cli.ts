@@ -19,7 +19,9 @@ import { SqliteDataset } from "./dataset/sqlite.js"
 import { loadConfig } from "./config.js"
 import { runPlan } from "./run-plan.js"
 import { renderReportBundle } from "./render/report-bundle.js"
+import { renderRunSummary } from "./render/run-summary.js"
 import { repositoryIdentity } from "./domain/repository.js"
+import type { RunProgressEvent } from "./run-plan.js"
 
 const packageMetadata = JSON.parse(
   await readFile(new URL("../package.json", import.meta.url), "utf8")
@@ -33,6 +35,18 @@ registerGithubPrActivityReportCommand(program)
 
 function collectValues(value: string, previous: string[]): string[] {
   return [...previous, value]
+}
+
+function writeRunProgress(event: RunProgressEvent): void {
+  if (event.type === "repository") {
+    process.stderr.write(`[${event.index}/${event.total}] ${event.repository}\n`)
+  } else if (event.type === "collect") {
+    const source = event.source === "git-history" ? "Git history" : "GitHub pull requests"
+    process.stderr.write(`  Collecting ${source} for ${event.repository}…\n`)
+  } else {
+    const label = event.insight.replaceAll("-", " ")
+    process.stderr.write(`  Analyzing ${label} for ${event.repository}…\n`)
+  }
 }
 
 function dateString(date: Date): string {
@@ -223,9 +237,11 @@ program
   .option("--dataset <path>", "Override configured SQLite dataset path")
   .option("--start <date>", "Override the PR activity start date")
   .option("--end <date>", "Override the PR activity end date")
-  .option("--json-output <path>", "Write the JSON bundle to a file instead of stdout")
+  .option("--json-output <path>", "Write the JSON bundle to a file")
   .option("--html-output <path>", "Write one standalone HTML report")
   .option("--refresh", "Refresh collected GitHub data")
+  .option("--json", "Write JSON to stdout, even in an interactive terminal or with a JSON file configured")
+  .option("--summary", "Print a human-readable summary instead of JSON")
   .action(async (options: {
     config?: string
     repo: string[]
@@ -235,7 +251,12 @@ program
     jsonOutput?: string
     htmlOutput?: string
     refresh?: boolean
+    json?: boolean
+    summary?: boolean
   }) => {
+    if (options.json && options.summary) {
+      throw new Error("--json and --summary cannot be used together.")
+    }
     const config = await loadConfig(options.config)
     const hasPullRequestInsight = config.insights.some((insight) =>
       insight.type === "pr-activity" || insight.type === "pr-flow" || insight.type === "review-feedback"
@@ -249,7 +270,8 @@ program
       dataset: options.dataset ? path.resolve(options.dataset) : undefined,
       start: options.start,
       end: options.end,
-      refresh: options.refresh
+      refresh: options.refresh,
+      onProgress: process.stderr.isTTY ? writeRunProgress : undefined
     })
     const jsonOutput = options.jsonOutput
       ? path.resolve(options.jsonOutput)
@@ -261,12 +283,17 @@ program
     if (jsonOutput) {
       await mkdir(path.dirname(jsonOutput), { recursive: true })
       await writeFile(jsonOutput, json, "utf8")
-    } else {
+    }
+    const summaryMode = options.summary || (!options.json && process.stdout.isTTY === true)
+    if (options.json || (!summaryMode && !jsonOutput)) {
       process.stdout.write(json)
     }
     if (htmlOutput) {
       await mkdir(path.dirname(htmlOutput), { recursive: true })
       await writeFile(htmlOutput, renderReportBundle(bundle), "utf8")
+    }
+    if (summaryMode) {
+      process.stdout.write(renderRunSummary(bundle, { json: jsonOutput, html: htmlOutput }))
     }
     if (bundle.failed) process.exitCode = 1
   })

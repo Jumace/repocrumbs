@@ -32,7 +32,13 @@ export type RunOptions = {
   start?: string
   end?: string
   refresh?: boolean
+  onProgress?: (event: RunProgressEvent) => void
 }
+
+export type RunProgressEvent =
+  | { type: "repository"; repository: string; index: number; total: number }
+  | { type: "collect"; repository: string; source: InsightSourceRequest["source"] }
+  | { type: "analyze"; repository: string; insight: ReportInsight["type"] }
 
 export type RunDependencies = SourceCollectionServices & InsightAnalysisServices & {
   openDataset(path: string, repository?: string): Promise<Dataset & { close(): void }>
@@ -77,13 +83,19 @@ export async function runPlan(
     const outcomesByInsight = new Map<ReportInsight, InsightResult["repositories"]>(
       insights.map((insight) => [insight, []])
     )
-    for (const repositoryLocator of repositories) {
+    for (const [repositoryIndex, repositoryLocator] of repositories.entries()) {
       let identity: ReturnType<typeof repositoryIdentity> | undefined
       let scopedDataset: Dataset & { close(): void } = dataset
       let closeScopedDataset = false
       const collectionErrors = new Map<string, string>()
       try {
         identity = repositoryIdentity(repositoryLocator)
+        options.onProgress?.({
+          type: "repository",
+          repository: identity.displayName,
+          index: repositoryIndex + 1,
+          total: repositories.length
+        })
         if (repositories.length > 1) {
           scopedDataset = await dependencies.openDataset(datasetPath, repositoryLocator)
           closeScopedDataset = true
@@ -97,6 +109,11 @@ export async function runPlan(
         }
         for (const [key, source] of requestedSources) {
           try {
+            options.onProgress?.({
+              type: "collect",
+              repository: identity.displayName,
+              source: source.source
+            })
             await collectSource(source, {
               repository: identity,
               repositoryLocator,
@@ -120,6 +137,11 @@ export async function runPlan(
           try {
             if (sourceError) throw new Error(sourceError)
             const definition = insightDefinition(insight)
+            options.onProgress?.({
+              type: "analyze",
+              repository: identity.displayName,
+              insight: insight.type
+            })
             outcomes.push({
               repository: identity.identity,
               result: await definition.analyze({

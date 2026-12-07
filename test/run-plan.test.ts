@@ -18,6 +18,7 @@ describe("runPlan", () => {
     const analyzeReviewFeedback = vi.fn(async () => ({ cohortCount: 1 }))
     const analyzeCombinedReviewFeedback = vi.fn(async () => ({ cohortCount: 1 }))
     const analyzeCodeHotspots = vi.fn(async () => ({ fileCount: 3 }))
+    const progress: string[] = []
     const config: RepoCrumbsConfig = {
       configPath: "/tmp/.repocrumbs.jsonc",
       repositories: ["owner/repo"],
@@ -28,7 +29,13 @@ describe("runPlan", () => {
       ]
     }
 
-    const result = await runPlan(config, {}, {
+    const result = await runPlan(config, {
+      onProgress: (event) => {
+        if (event.type === "repository") progress.push(`repository:${event.repository}`)
+        else if (event.type === "collect") progress.push(`collect:${event.source}`)
+        else progress.push(`analyze:${event.insight}`)
+      }
+    }, {
       openDataset: vi.fn(async () => dataset as Dataset & { close(): void }),
       collectGitHistory,
       fetchPullRequests,
@@ -54,6 +61,13 @@ describe("runPlan", () => {
       excluded: [],
       result: { points: [] }
     })
+    expect(progress).toEqual([
+      "repository:owner/repo",
+      "collect:git-history",
+      "collect:github-pull-requests",
+      "analyze:code-lifecycle",
+      "analyze:pr-activity"
+    ])
     expect(dataset.close).toHaveBeenCalledOnce()
   })
 

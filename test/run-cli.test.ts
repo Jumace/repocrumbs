@@ -32,11 +32,26 @@ describe("repocrumbs run CLI", () => {
         }
       }`)
 
-      execFileSync(tsxPath, [cliPath, "run"], { cwd: repository, stdio: "pipe" })
+      const summary = execFileSync(tsxPath, [cliPath, "run", "--summary"], {
+        cwd: repository,
+        encoding: "utf8"
+      })
       const result = JSON.parse(await readFile(path.join(repository, "reports/result.json"), "utf8"))
+      expect(summary).toContain("RepoCrumbs report complete")
+      expect(summary).toContain("Code lifecycle: 1 succeeded, 0 failed")
+      expect(summary).toContain("HTML: ")
       expect(result.insights["code-lifecycle"].repositories[0].repository).toBe("github.com/owner/repo")
       expect(result.insights["code-lifecycle"].repositories[0].result.lines.overall.population).toBeGreaterThan(0)
       expect(await readFile(path.join(repository, "reports/result.html"), "utf8")).toContain("<iframe")
+
+      const config = JSON.parse(await readFile(path.join(repository, ".repocrumbs.jsonc"), "utf8"))
+      delete config.report.outputs
+      await writeFile(path.join(repository, ".repocrumbs.jsonc"), JSON.stringify(config))
+      const jsonStdout = execFileSync(tsxPath, [cliPath, "run"], {
+        cwd: repository,
+        encoding: "utf8"
+      })
+      expect(JSON.parse(jsonStdout).failed).toBe(false)
     } finally {
       await rm(directory, { recursive: true, force: true })
     }
