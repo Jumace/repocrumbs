@@ -65,7 +65,7 @@ The responsibilities are deliberately distinct:
 | `src/insights/pr-flow/` | Configure, analyze, and render PR duration and open-age summaries. |
 | `src/insights/review-feedback/` | Configure, analyze, and render first-human-review and first-approval latency. |
 | `src/repo-cli.ts` | Unified collection, analysis, and render commands. |
-| `src/config.ts` | Discover, parse, and validate the JSONC report plan. |
+| `src/config.ts` | Discover, load, and validate executable TypeScript/JavaScript config modules. |
 | `src/run-plan.ts` | Select required collectors/analyses and assemble a multi-insight report bundle. |
 | `src/insights/` | Insight definitions, config parsing, source requirements, analysis and HTML rendering. |
 | `src/collection/source-registry.ts` | Shared source acquisition selected by insight requirements. |
@@ -116,7 +116,7 @@ Uses submitted GitHub PR reviews for the same inclusive creation-date cohort. It
 
 Ranks changed paths by file-change event count, then by churn (added plus deleted lines), and reports the top 20 files and directories. Directories aggregate all descendant paths, so directory totals overlap. Results use only Git history collected for the selected branches and commit limit; they show change concentration rather than defects, risk, or individual productivity.
 
-`run` reads `.repocrumbs.jsonc`, collects only the sources required by its requested insights, and emits one JSON report bundle with optional HTML. Group runs continue after per-repository failures and report errors; combined metrics include only successful repositories when requested. Code history is read from a matching local checkout when available, otherwise Git fetches selected branches into a dataset-scoped bare mirror. The standalone HTML bundle composes each insight's independent renderer in accessible insight and repository tabs.
+`run` reads `repocrumbs.config.mts`, collects only the sources required by its requested insights, and emits one JSON report bundle with optional HTML. Group runs continue after per-repository failures and report errors; combined metrics include only successful repositories when requested. Code history is read from a matching local checkout when available, otherwise Git fetches selected branches into a dataset-scoped bare mirror. The standalone HTML bundle composes each insight's independent renderer in accessible insight and repository tabs.
 
 ## Technical Decisions
 

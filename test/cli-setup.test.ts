@@ -5,6 +5,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { describe, expect, test } from "vitest"
+import { loadConfig } from "../src/config.js"
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const cliPath = path.join(projectRoot, "src/repo-cli.ts")
@@ -13,7 +14,7 @@ const tsxPath = path.join(projectRoot, "node_modules/.bin/tsx")
 describe("repocrumbs setup commands", () => {
   test("init creates a valid local starter plan and doctor validates it", async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), "repocrumbs-init-"))
-    const configPath = path.join(directory, ".repocrumbs.jsonc")
+    const configPath = path.join(directory, "repocrumbs.config.mts")
     try {
       execFileSync("git", ["init", "-q"], { cwd: directory })
       execFileSync("git", ["remote", "add", "origin", "https://user:secret@github.com/owner/repo.git"], {
@@ -23,11 +24,11 @@ describe("repocrumbs setup commands", () => {
         cwd: directory,
         encoding: "utf8"
       })
-      const config = JSON.parse(await readFile(configPath, "utf8"))
+      const config = await loadConfig(configPath, directory)
 
       expect(config.repositories).toEqual(["github.com/owner/repo"])
       expect(await readFile(configPath, "utf8")).not.toContain("secret")
-      expect(config.report.insights.map((insight: { type: string }) => insight.type))
+      expect(config.insights.map((insight) => insight.type))
         .toEqual(["code-lifecycle", "code-hotspots"])
       expect(output).toContain("Created")
       expect(output).toContain("repocrumbs run")
@@ -48,16 +49,16 @@ describe("repocrumbs setup commands", () => {
 
   test("init includes GitHub insights by default and will not overwrite config", async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), "repocrumbs-init-github-"))
-    const configPath = path.join(directory, ".repocrumbs.jsonc")
+    const configPath = path.join(directory, "repocrumbs.config.mts")
     try {
       execFileSync(tsxPath, [
         cliPath, "init", configPath, "--repo", "owner/repo",
         "--start", "2026-01-01", "--end", "2026-03-31"
       ], { cwd: directory, stdio: "pipe" })
-      const config = JSON.parse(await readFile(configPath, "utf8"))
-      expect(config.report.insights.map((insight: { type: string }) => insight.type))
+      const config = await loadConfig(configPath, directory)
+      expect(config.insights.map((insight) => insight.type))
         .toEqual(["code-lifecycle", "code-hotspots", "pr-flow", "review-feedback"])
-      expect(config.report.insights[2]).toMatchObject({ start: "2026-01-01", end: "2026-03-31" })
+      expect(config.insights[2]).toMatchObject({ start: "2026-01-01", end: "2026-03-31" })
 
       let errorOutput = ""
       try {
@@ -69,7 +70,7 @@ describe("repocrumbs setup commands", () => {
         errorOutput = (error as { stderr?: Buffer }).stderr?.toString() ?? ""
       }
       expect(errorOutput).toContain("Use --force to replace it.")
-      expect(JSON.parse(await readFile(configPath, "utf8")).repositories).toEqual(["github.com/owner/repo"])
+      expect((await loadConfig(configPath, directory)).repositories).toEqual(["github.com/owner/repo"])
     } finally {
       await rm(directory, { recursive: true, force: true })
     }

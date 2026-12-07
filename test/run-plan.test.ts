@@ -20,7 +20,7 @@ describe("runPlan", () => {
     const analyzeCodeHotspots = vi.fn(async () => ({ fileCount: 3 }))
     const progress: string[] = []
     const config: RepoCrumbsConfig = {
-      configPath: "/tmp/.repocrumbs.jsonc",
+      configPath: "/tmp/repocrumbs.config.mts",
       repositories: ["owner/repo"],
       dataset: "/tmp/dataset.sqlite",
       insights: [
@@ -78,7 +78,7 @@ describe("runPlan", () => {
       ["owner/two", Object.assign(new MemoryDataset(), { close: vi.fn() })]
     ])
     const config: RepoCrumbsConfig = {
-      configPath: "/tmp/.repocrumbs.jsonc",
+      configPath: "/tmp/repocrumbs.config.mts",
       repositories: ["owner/one", "owner/two"],
       dataset: "/tmp/dataset.sqlite",
       insights: [{ type: "code-lifecycle" }]
@@ -114,7 +114,7 @@ describe("runPlan", () => {
       return []
     })
     const config: RepoCrumbsConfig = {
-      configPath: "/tmp/.repocrumbs.jsonc",
+      configPath: "/tmp/repocrumbs.config.mts",
       repositories: ["owner/one", "owner/two"],
       dataset: "/tmp/dataset.sqlite",
       insights: [{ type: "pr-activity", start: "2026-01-01", end: "2026-01-31", combine: true }]
@@ -150,7 +150,7 @@ describe("runPlan", () => {
     const dataset = Object.assign(new MemoryDataset(), { close: vi.fn() })
     const fetchPullRequests = vi.fn(async () => [])
     const config: RepoCrumbsConfig = {
-      configPath: "/tmp/.repocrumbs.jsonc",
+      configPath: "/tmp/repocrumbs.config.mts",
       repositories: ["owner/repo"],
       dataset: "/tmp/dataset.sqlite",
       insights: [

@@ -7,7 +7,7 @@ RepoCrumbs is a local CLI tool; its data collection and analysis run on the user
 
 ## Runtime requirements
 
-- Node.js 22.5 or newer for `node:sqlite`.
+- Node.js 22.18+ or 23.6+ for `node:sqlite` and native TypeScript config loading.
 - pnpm 12.23.0, pinned in `package.json`.
 - Git on `PATH` for local Git collection.
 - `gh` on `PATH` and authenticated for GitHub collection.
@@ -53,10 +53,10 @@ In the repository settings, configure Pages to use **GitHub Actions** as its bui
 
 ## CLI package and releases
 
-The CLI is configured for publication to the public npm registry as `repocrumbs`; the package has not been published yet. Package contents are limited to the compiled CLI, license, and README. Node.js 22.5 or newer is required at runtime.
+The CLI is published to the public npm registry as `repocrumbs`. Package contents are limited to the compiled CLI, license, and README. Node.js 22.18+ or 23.6+ is required at runtime.
 
 CI runs build, lint, tests, and an npm package-content check on pull requests and pushes to `main`. To publish a release, update the version in `package.json`, merge the change, then create and push a matching version tag such as `v0.2.0`. The `CLI checks and release` workflow verifies the tag matches the package version and publishes with npm provenance.
 
-npm requires a package to exist before its Trusted Publisher can be configured. For the bootstrap release only, sign in to npm on a trusted machine, run `npm publish --access public` from the repository root (the `prepack` script builds the CLI), then configure a GitHub Actions Trusted Publisher for package `repocrumbs`, owner `Jumace`, repository `repocrumbs`, workflow file `cli.yml`, with direct publishing allowed. The next release and later versions can use the tag workflow. Avoid tagging the bootstrap version, since it was already published manually.
+The npm Trusted Publisher is configured for package `repocrumbs`, owner `Jumace`, repository `repocrumbs`, and workflow file `cli.yml`. The release job publishes directly using GitHub's OIDC identity; it does not require a long-lived npm token.
 
-The release job uses GitHub's OIDC identity and npm 11.15.0; it does not require a long-lived npm token. Publishing is tag-triggered; pushing to `main` does not publish a package.
+The release job uses npm 11.15.0. Publishing is tag-triggered; pushing to `main` does not publish a package.

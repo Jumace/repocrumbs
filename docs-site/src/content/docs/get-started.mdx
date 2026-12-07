@@ -5,20 +5,20 @@ title: "Get Started"
 
 ## Requirements
 
-- Node.js 22.5 or newer (`node:sqlite` is used for the local dataset).
+- Node.js 22.18+ or 23.6+ (`node:sqlite` and native TypeScript config loading are used).
 - pnpm 12.23.0 (the project pins this version in `package.json`).
 - Git installed and available on `PATH` for local collection.
 - GitHub CLI (`gh`) authenticated with `gh auth login` for GitHub collection.
 
 ## Install
 
-The npm package is being prepared for its first public release. Once published, install the CLI globally with:
+Install the published CLI globally with:
 
 ```sh
 npm install --global repocrumbs
 ```
 
-For now, to run from a source checkout, install pnpm using the [official instructions](https://pnpm.io/installation), selecting version 12.23.0, then install the locked dependencies:
+To develop from a source checkout, install pnpm using the [official instructions](https://pnpm.io/installation), selecting version 12.23.0, then install the locked dependencies:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -41,10 +41,12 @@ Authenticate with GitHub CLI once:
 gh auth login
 ```
 
-Create `.repocrumbs.jsonc` in the directory where you want to run RepoCrumbs. The plan uses user-facing insights; RepoCrumbs collects the required source data and writes one JSON bundle. HTML is optional. For a multi-repository GitHub report:
+Create `repocrumbs.config.mts` in the directory where you want to run RepoCrumbs. The `.mts` extension makes it an ESM module even in repositories configured for CommonJS. It exports a typed config module, so you can compute values as needed. RepoCrumbs collects the required source data and writes one JSON bundle; HTML is optional. For a multi-repository GitHub report:
 
-```jsonc
-{
+```ts
+import type { RepoCrumbsConfigFile } from "repocrumbs/config"
+
+const config: RepoCrumbsConfigFile = {
   "repositories": [
     "owner/repo-one",
     "owner/repo-two"
@@ -60,6 +62,8 @@ Create `.repocrumbs.jsonc` in the directory where you want to run RepoCrumbs. Th
     }
   }
 }
+
+export default config
 ```
 
 Run it from the repository checkout:
@@ -76,8 +80,10 @@ The standalone HTML bundle has tabs for each selected insight and, within an ins
 
 Insights can share a report plan. For example, this plan reports PR flow for the selected date range and code hotspots from the latest 100 commits on each repository's default branch:
 
-```jsonc
-{
+```ts
+import type { RepoCrumbsConfigFile } from "repocrumbs/config"
+
+const config: RepoCrumbsConfigFile = {
   "repositories": ["owner/repo-one", "owner/repo-two"],
   "dataset": ".repocrumbs/dataset.sqlite",
   "report": {
@@ -92,6 +98,8 @@ Insights can share a report plan. For example, this plan reports PR flow for the
     }
   }
 }
+
+export default config
 ```
 
 `pr-flow` uses pull requests created within the inclusive date range. It reports completed creation-to-closure duration and the age of PRs still open at the period-end cutoff as separate distributions. The cutoff is the end date at 23:59:59.999 UTC, or the current time if the end date is in the future. `combine: true` adds a pooled distribution across repositories.
@@ -100,7 +108,13 @@ Insights can share a report plan. For example, this plan reports PR flow for the
 
 `code-hotspots` ranks files and directories by change count, then line churn. Its `branches` and `limit` options use the same rules as `code-lifecycle`: omitted branches select remote-advertised `HEAD`, and the limit caps ancestry per selected branch. A hotspot indicates where changes are concentrated; it does not indicate defects, risk, or individual performance.
 
-Config is discovered only in the current directory; pass `--config path/to/file.jsonc` to select another file. Config paths are relative to the config file. CLI options override the config, for example `--repo owner/other-repo`, `--dataset path/to/data.sqlite`, `--start YYYY-MM-DD`, `--end YYYY-MM-DD`, `--json-output path.json`, and `--html-output path.html`. Repeated `--repo` values replace the configured repository list. `run` continues after a repository-level collection error, includes that error in the JSON bundle, and exits with status 1 if any repository or insight failed; inspect the bundle for partial results. A repository with no matching PR activity is different from a collection error and produces zero activity for the selected date range.
+`repocrumbs.config.mts` is discovered in the current directory; pass `--config path/to/file.mts` to select another module. `.ts`, `.js`, and `.mjs` modules can also be selected explicitly when their module syntax matches the project settings. Config paths are relative to the config file. Config modules execute code, so only load files you trust. Node's native type stripping does not type-check config files; use your editor or run `tsc` if you want explicit type checking. CLI options override the config, for example `--repo owner/other-repo`, `--dataset path/to/data.sqlite`, `--start YYYY-MM-DD`, `--end YYYY-MM-DD`, `--json-output path.json`, and `--html-output path.html`. Repeated `--repo` values replace the configured repository list. `run` continues after a repository-level collection error, includes that error in the JSON bundle, and exits with status 1 if any repository or insight failed; inspect the bundle for partial results. A repository with no matching PR activity is different from a collection error and produces zero activity for the selected date range.
+
+For editor type checking, install RepoCrumbs in the project as well as installing the CLI globally:
+
+```sh
+npm install --save-dev repocrumbs
+```
 
 In an interactive terminal, `run` shows collection/analysis progress on stderr and prints a readable result summary. When stdout is piped or redirected, it emits the JSON bundle there unless a JSON output path is configured. Use `--json` to force JSON to stdout, or `--summary` to force the human-readable summary.
 
@@ -110,8 +124,10 @@ In an interactive terminal, `run` shows collection/analysis progress on stderr a
 
 The following public repositories were tested together with `pr-activity`: `Jumace/workshop` and `Jumace/CheatSheetGenerator`. The latter has been inactive for several years; it still produced a successful zero-activity result for the selected range, while the active repository's result and combined report were generated normally. Substitute repositories your GitHub account can access:
 
-```jsonc
-{
+```ts
+import type { RepoCrumbsConfigFile } from "repocrumbs/config"
+
+const config: RepoCrumbsConfigFile = {
   "repositories": ["Jumace/workshop", "Jumace/CheatSheetGenerator"],
   "dataset": ".repocrumbs/dataset.sqlite",
   "report": {
@@ -124,6 +140,8 @@ The following public repositories were tested together with `pr-activity`: `Juma
     }
   }
 }
+
+export default config
 ```
 
 ## Collect local Git history

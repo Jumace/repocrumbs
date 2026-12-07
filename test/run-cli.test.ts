@@ -23,7 +23,7 @@ describe("repocrumbs run CLI", () => {
       await writeFile(path.join(repository, "example.ts"), "export const value = 1\n")
       git(["add", "example.ts"])
       git(["commit", "-m", "initial"])
-      await writeFile(path.join(repository, ".repocrumbs.jsonc"), `{
+      await writeFile(path.join(repository, "repocrumbs.config.mts"), `export default {
         "repositories": ["owner/repo"],
         "dataset": "data/dataset.sqlite",
         "report": {
@@ -44,9 +44,11 @@ describe("repocrumbs run CLI", () => {
       expect(result.insights["code-lifecycle"].repositories[0].result.lines.overall.population).toBeGreaterThan(0)
       expect(await readFile(path.join(repository, "reports/result.html"), "utf8")).toContain("<iframe")
 
-      const config = JSON.parse(await readFile(path.join(repository, ".repocrumbs.jsonc"), "utf8"))
-      delete config.report.outputs
-      await writeFile(path.join(repository, ".repocrumbs.jsonc"), JSON.stringify(config))
+      await writeFile(path.join(repository, "repocrumbs.config.mts"), `export default {
+        repositories: ["owner/repo"],
+        dataset: "data/dataset.sqlite",
+        report: { insights: [{ type: "code-lifecycle", branches: ["main"] }] }
+      }`)
       const jsonStdout = execFileSync(tsxPath, [cliPath, "run"], {
         cwd: repository,
         encoding: "utf8"
@@ -80,7 +82,7 @@ if (args.includes("pullRequests(first:")) {
 }
 `)
       await chmod(fakeGh, 0o755)
-      await writeFile(path.join(directory, ".repocrumbs.jsonc"), JSON.stringify({
+      await writeFile(path.join(directory, "repocrumbs.config.mts"), `export default ${JSON.stringify({
         repositories: ["owner/one", "owner/two"],
         dataset: "data/group.sqlite",
         report: {
@@ -90,7 +92,7 @@ if (args.includes("pullRequests(first:")) {
           ],
           outputs: { json: "out/group.json", html: "out/group.html" }
         }
-      }))
+      })}`)
 
       const logPath = path.join(directory, "gh.log")
       const env = { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}`, GH_FAKE_LOG: logPath }

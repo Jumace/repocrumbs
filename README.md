@@ -49,7 +49,7 @@ This is an early-stage project under active development, not a stable analytics 
 - [Deployment](docs/DEPLOYMENT.md) — packaging and runtime requirements.
 - [Code of Conduct](docs/CODE_OF_CONDUCT.md).
 
-Node.js 22.5 or newer and pnpm 12.23.0 are required. The pnpm version is pinned in `package.json`; Node.js provides the built-in `node:sqlite` module.
+Node.js 22.18+ or 23.6+ and pnpm 12.23.0 are required. The pnpm version is pinned in `package.json`; Node.js provides the built-in `node:sqlite` module and TypeScript type stripping for config modules.
 
 To preview the documentation site locally, run `pnpm install` and `pnpm dev` from `docs-site/`.
 

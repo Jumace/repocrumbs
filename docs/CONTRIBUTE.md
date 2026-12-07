@@ -2,7 +2,7 @@
 
 ## Development setup
 
-1. Install Node.js 22.5 or newer and pnpm 12.23.0.
+1. Install Node.js 22.18+ or 23.6+ and pnpm 12.23.0.
 2. Clone the repository and run `pnpm install --frozen-lockfile`.
 3. Run `pnpm test`, `pnpm build`, and `pnpm lint`.
 

@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises"
+import { access } from "node:fs/promises"
 import path from "node:path"
-
-import { parse, printParseErrorCode, type ParseError } from "jsonc-parser"
+import { pathToFileURL } from "node:url"
 
 import { parseInsightConfig } from "./insights/registry.js"
 import type { ReportInsight } from "./insights/types.js"
@@ -15,6 +14,18 @@ export type {
   ReportInsight
 } from "./insights/types.js"
 
+export type RepoCrumbsConfigFile = {
+  repositories: string[]
+  dataset?: string
+  report: {
+    insights: ReportInsight[]
+    outputs?: {
+      json?: string
+      html?: string
+    }
+  }
+}
+
 export type RepoCrumbsConfig = {
   configPath: string
   repositories: string[]
@@ -22,6 +33,26 @@ export type RepoCrumbsConfig = {
   insights: ReportInsight[]
   jsonOutput?: string
   htmlOutput?: string
+}
+
+const DEFAULT_CONFIG_FILES = [
+  "repocrumbs.config.mts",
+  "repocrumbs.config.ts",
+  "repocrumbs.config.js",
+  "repocrumbs.config.mjs"
+] as const
+
+export async function discoverConfigPath(cwd = process.cwd()): Promise<string | undefined> {
+  for (const filename of DEFAULT_CONFIG_FILES) {
+    const configPath = path.join(cwd, filename)
+    try {
+      await access(configPath)
+      return configPath
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+    }
+  }
+  return undefined
 }
 
 function parseInsights(value: unknown): ReportInsight[] {
@@ -36,29 +67,11 @@ function parseInsights(value: unknown): ReportInsight[] {
   return insights
 }
 
-function parseJsonc(source: string, configPath: string): unknown {
-  const errors: ParseError[] = []
-  const parsed = parse(source, errors, { allowTrailingComma: true })
-  if (errors.length) {
-    const first = errors[0]
-    throw new Error(`Invalid JSONC in ${configPath}: ${printParseErrorCode(first.error)} at offset ${first.offset}.`)
+function validateConfig(value: unknown, configPath: string): RepoCrumbsConfig {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Config must export an object as its default export.")
   }
-  return parsed
-}
-
-export async function loadConfig(configArgument?: string, cwd = process.cwd()): Promise<RepoCrumbsConfig> {
-  const discovered = configArgument ? path.resolve(cwd, configArgument) : path.join(cwd, ".repocrumbs.jsonc")
-  let source: string
-  try {
-    source = await readFile(discovered, "utf8")
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error)
-    throw new Error(`Could not read RepoCrumbs config at ${discovered}: ${detail}`)
-  }
-
-  const root = parseJsonc(source, discovered)
-  if (!root || typeof root !== "object" || Array.isArray(root)) throw new Error("Config must be an object.")
-  const rootObject = root as Record<string, unknown>
+  const rootObject = value as Record<string, unknown>
   const unknownRootKeys = Object.keys(rootObject).filter((key) => !["repositories", "dataset", "report"].includes(key))
   if (unknownRootKeys.length) throw new Error(`Unknown config key${unknownRootKeys.length === 1 ? "" : "s"}: ${unknownRootKeys.join(", ")}.`)
   if (!Array.isArray(rootObject.repositories) || rootObject.repositories.length === 0) {
@@ -81,16 +94,16 @@ export async function loadConfig(configArgument?: string, cwd = process.cwd()): 
   const unknownOutputKeys = Object.keys(outputObject).filter((key) => !["json", "html"].includes(key))
   if (unknownOutputKeys.length) throw new Error(`Unknown report.outputs key${unknownOutputKeys.length === 1 ? "" : "s"}: ${unknownOutputKeys.join(", ")}.`)
 
-  const base = path.dirname(discovered)
-  const resolveOptionalPath = (value: unknown, label: string): string | undefined =>
-    value === undefined
+  const base = path.dirname(configPath)
+  const resolveOptionalPath = (entry: unknown, label: string): string | undefined =>
+    entry === undefined
       ? undefined
-      : typeof value === "string" && value.trim() !== ""
-        ? path.resolve(base, value)
+      : typeof entry === "string" && entry.trim() !== ""
+        ? path.resolve(base, entry)
         : (() => { throw new Error(`${label} must be a non-empty string.`) })()
 
   return {
-    configPath: discovered,
+    configPath,
     repositories,
     dataset: path.resolve(
       base,
@@ -104,4 +117,19 @@ export async function loadConfig(configArgument?: string, cwd = process.cwd()): 
     jsonOutput: resolveOptionalPath(outputObject.json, "report.outputs.json"),
     htmlOutput: resolveOptionalPath(outputObject.html, "report.outputs.html")
   }
+}
+
+export async function loadConfig(configArgument?: string, cwd = process.cwd()): Promise<RepoCrumbsConfig> {
+  const discovered = configArgument
+    ? path.resolve(cwd, configArgument)
+    : (await discoverConfigPath(cwd)) ?? path.join(cwd, DEFAULT_CONFIG_FILES[0])
+
+  let module: { default?: unknown }
+  try {
+    module = await import(pathToFileURL(discovered).href) as { default?: unknown }
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    throw new Error(`Could not load RepoCrumbs config at ${discovered}: ${detail}`, { cause: error })
+  }
+  return validateConfig(module.default, discovered)
 }

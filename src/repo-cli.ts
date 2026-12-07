@@ -16,7 +16,7 @@ import type { ReportData } from "./model.js"
 import { validateDate } from "./aggregate.js"
 import { collectGitRepository } from "./collection/git.js"
 import { SqliteDataset } from "./dataset/sqlite.js"
-import { loadConfig } from "./config.js"
+import { discoverConfigPath, loadConfig } from "./config.js"
 import { runPlan } from "./run-plan.js"
 import { renderReportBundle } from "./render/report-bundle.js"
 import { renderRunSummary } from "./render/run-summary.js"
@@ -69,8 +69,8 @@ function localGitOrigin(repositoryPath: string): string | undefined {
 
 program
   .command("init")
-  .description("Create a starter report plan in .repocrumbs.jsonc")
-  .argument("[path]", "Config file path", ".repocrumbs.jsonc")
+  .description("Create a starter TypeScript report plan in repocrumbs.config.mts")
+  .argument("[path]", "Config file path", "repocrumbs.config.mts")
   .option("--repo <repository>", "Repository identity or URL (repeatable)", collectValues, [])
   .option("--local-only", "Create a Git-only plan without GitHub PR insights")
   .option("--start <date>", "Start date for GitHub insights (YYYY-MM-DD)")
@@ -84,6 +84,9 @@ program
     force?: boolean
   }) => {
     const configPath = path.resolve(configArgument)
+    if (path.extname(configPath) !== ".mts") {
+      throw new Error("repocrumbs init creates an ESM TypeScript config; use a .mts path.")
+    }
     if (!options.force) {
       let configExists = false
       try {
@@ -142,7 +145,15 @@ program
     }
 
     await mkdir(path.dirname(configPath), { recursive: true })
-    await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, "utf8")
+    const source = [
+      'import type { RepoCrumbsConfigFile } from "repocrumbs/config"',
+      "",
+      `const config: RepoCrumbsConfigFile = ${JSON.stringify(config, null, 2)}`,
+      "",
+      "export default config",
+      ""
+    ].join("\n")
+    await writeFile(configPath, source, "utf8")
     console.log(`Created ${configPath}`)
     console.log("Review the plan, then run: repocrumbs run")
     if (!options.localOnly) console.log("GitHub insights require GitHub CLI authentication (gh auth login).")
@@ -152,7 +163,7 @@ program
 program
   .command("doctor")
   .description("Check runtime requirements, GitHub authentication, and report config")
-  .option("-c, --config <path>", "Config file to validate")
+  .option("-c, --config <path>", "Config module to validate")
   .action(async ({ config: configArgument }: { config?: string }) => {
     let failures = 0
     const check = (status: "ok" | "warn" | "fail" | "info", label: string, detail: string) => {
@@ -160,11 +171,15 @@ program
       if (status === "fail") failures += 1
     }
     const [major = 0, minor = 0] = process.versions.node.split(".").map(Number)
-    const nodeSupported = major > 22 || (major === 22 && minor >= 5)
+    const nodeSupported = major === 22
+      ? minor >= 18
+      : major === 23
+        ? minor >= 6
+        : major > 23
     check(
       nodeSupported ? "ok" : "fail",
       "Node.js",
-      `${process.versions.node}${nodeSupported ? "" : " (RepoCrumbs requires 22.5 or newer)"}`
+      `${process.versions.node}${nodeSupported ? "" : " (RepoCrumbs requires Node.js 22.18+ or 23.6+)"}`
     )
 
     try {
@@ -182,14 +197,10 @@ program
     }
 
     let configHasGithubInsights = false
-    const configPath = configArgument ? path.resolve(configArgument) : path.resolve(".repocrumbs.jsonc")
-    let configExists = false
-    try {
-      await access(configPath)
-      configExists = true
-    } catch {
-      // A default config is optional until the user initializes a report plan.
-    }
+    const configPath = configArgument
+      ? path.resolve(configArgument)
+      : await discoverConfigPath()
+    const configExists = configPath !== undefined && await access(configPath).then(() => true, () => false)
     if (configExists) {
       try {
         const config = await loadConfig(configArgument)
@@ -232,7 +243,7 @@ program
 program
   .command("run")
   .description("Execute the discovered RepoCrumbs report plan")
-  .option("-c, --config <path>", "Config file (defaults to .repocrumbs.jsonc in the current directory)")
+  .option("-c, --config <path>", "Config module (defaults to repocrumbs.config.mts in the current directory)")
   .option("--repo <owner/name>", "Override configured repository (repeatable)", collectValues, [])
   .option("--dataset <path>", "Override configured SQLite dataset path")
   .option("--start <date>", "Override the PR activity start date")
