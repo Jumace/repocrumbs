@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { access, mkdir, readFile, writeFile } from "node:fs/promises"
 import { execFileSync } from "node:child_process"
 import path from "node:path"
 
@@ -21,13 +21,28 @@ import { runPlan } from "./run-plan.js"
 import { renderReportBundle } from "./render/report-bundle.js"
 import { repositoryIdentity } from "./domain/repository.js"
 
+const packageMetadata = JSON.parse(
+  await readFile(new URL("../package.json", import.meta.url), "utf8")
+) as { version: string }
+
 const program = new Command()
 program.name("repocrumbs").description("Collect repository history and run local analyses")
+program.version(packageMetadata.version)
 
 registerGithubPrActivityReportCommand(program)
 
 function collectValues(value: string, previous: string[]): string[] {
   return [...previous, value]
+}
+
+function dateString(date: Date): string {
+  return date.toISOString().slice(0, 10)
+}
+
+function defaultDateRange(now = new Date()): { start: string; end: string } {
+  const start = new Date(now)
+  start.setUTCDate(start.getUTCDate() - 90)
+  return { start: dateString(start), end: dateString(now) }
 }
 
 function localGitOrigin(repositoryPath: string): string | undefined {
@@ -37,6 +52,168 @@ function localGitOrigin(repositoryPath: string): string | undefined {
     return undefined
   }
 }
+
+program
+  .command("init")
+  .description("Create a starter report plan in .repocrumbs.jsonc")
+  .argument("[path]", "Config file path", ".repocrumbs.jsonc")
+  .option("--repo <repository>", "Repository identity or URL (repeatable)", collectValues, [])
+  .option("--local-only", "Create a Git-only plan without GitHub PR insights")
+  .option("--start <date>", "Start date for GitHub insights (YYYY-MM-DD)")
+  .option("--end <date>", "End date for GitHub insights (YYYY-MM-DD)")
+  .option("--force", "Replace an existing config file")
+  .action(async (configArgument: string, options: {
+    repo: string[]
+    localOnly?: boolean
+    start?: string
+    end?: string
+    force?: boolean
+  }) => {
+    const configPath = path.resolve(configArgument)
+    if (!options.force) {
+      let configExists = false
+      try {
+        await access(configPath)
+        configExists = true
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+      }
+      if (configExists) throw new Error(`Config already exists at ${configPath}. Use --force to replace it.`)
+    }
+
+    if ((options.start || options.end) && options.localOnly) {
+      throw new Error("--start and --end cannot be used with --local-only.")
+    }
+    const inferredRepository = options.repo.length ? undefined : localGitOrigin(process.cwd())
+    const repositoryLocators = options.repo.length ? options.repo : inferredRepository ? [inferredRepository] : []
+    if (!repositoryLocators.length) {
+      throw new Error("Could not infer a repository from this directory. Pass --repo OWNER/REPO or a repository URL.")
+    }
+    // Store normalized identities rather than remote URLs that could contain embedded credentials.
+    const identities = repositoryLocators.map((repository) => repositoryIdentity(repository))
+    const repositories = identities.map((repository) => repository.identity)
+    if (!options.localOnly && identities.some((repository) => repository.host !== "github.com")) {
+      throw new Error("GitHub PR insights currently require GitHub.com repositories. Use --local-only for this repository.")
+    }
+
+    const defaults = defaultDateRange()
+    const start = options.start ?? defaults.start
+    const end = options.end ?? defaults.end
+    if (!options.localOnly) {
+      validateDate(start)
+      validateDate(end)
+      if (start > end) throw new Error("--start must not be after --end.")
+    }
+
+    const insights: Array<Record<string, unknown>> = [
+      { type: "code-lifecycle", branches: "default" },
+      { type: "code-hotspots", branches: "default", limit: 100 }
+    ]
+    if (!options.localOnly) {
+      insights.push(
+        { type: "pr-flow", start, end },
+        { type: "review-feedback", start, end }
+      )
+    }
+    const config = {
+      repositories,
+      dataset: ".repocrumbs/dataset.sqlite",
+      report: {
+        insights,
+        outputs: {
+          json: "reports/summary.json",
+          html: "reports/summary.html"
+        }
+      }
+    }
+
+    await mkdir(path.dirname(configPath), { recursive: true })
+    await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, "utf8")
+    console.log(`Created ${configPath}`)
+    console.log("Review the plan, then run: repocrumbs run")
+    if (!options.localOnly) console.log("GitHub insights require GitHub CLI authentication (gh auth login).")
+    else console.log("This plan uses local Git history only.")
+  })
+
+program
+  .command("doctor")
+  .description("Check runtime requirements, GitHub authentication, and report config")
+  .option("-c, --config <path>", "Config file to validate")
+  .action(async ({ config: configArgument }: { config?: string }) => {
+    let failures = 0
+    const check = (status: "ok" | "warn" | "fail" | "info", label: string, detail: string) => {
+      console.log(`[${status}] ${label}: ${detail}`)
+      if (status === "fail") failures += 1
+    }
+    const [major = 0, minor = 0] = process.versions.node.split(".").map(Number)
+    const nodeSupported = major > 22 || (major === 22 && minor >= 5)
+    check(
+      nodeSupported ? "ok" : "fail",
+      "Node.js",
+      `${process.versions.node}${nodeSupported ? "" : " (RepoCrumbs requires 22.5 or newer)"}`
+    )
+
+    try {
+      await import("node:sqlite")
+      check("ok", "SQLite", "built-in node:sqlite module is available")
+    } catch (error) {
+      check("fail", "SQLite", error instanceof Error ? error.message : String(error))
+    }
+
+    try {
+      const version = execFileSync("git", ["--version"], { encoding: "utf8", stdio: "pipe" }).trim()
+      check("ok", "Git", version)
+    } catch {
+      check("fail", "Git", "not found on PATH")
+    }
+
+    let configHasGithubInsights = false
+    const configPath = configArgument ? path.resolve(configArgument) : path.resolve(".repocrumbs.jsonc")
+    let configExists = false
+    try {
+      await access(configPath)
+      configExists = true
+    } catch {
+      // A default config is optional until the user initializes a report plan.
+    }
+    if (configExists) {
+      try {
+        const config = await loadConfig(configArgument)
+        configHasGithubInsights = config.insights.some((insight) =>
+          insight.type === "pr-activity" || insight.type === "pr-flow" || insight.type === "review-feedback"
+        )
+        check("ok", "Config", `${config.configPath} (${config.repositories.length} repositories, ${config.insights.length} insights)`)
+      } catch (error) {
+        check("fail", "Config", error instanceof Error ? error.message : String(error))
+      }
+    } else if (configArgument) {
+      check("fail", "Config", `not found at ${configPath}`)
+    } else {
+      check("info", "Config", "not found; run repocrumbs init to create a starter plan")
+    }
+
+    try {
+      execFileSync("gh", ["--version"], { encoding: "utf8", stdio: "pipe" })
+      try {
+        execFileSync("gh", ["auth", "status"], { encoding: "utf8", stdio: "pipe" })
+        check("ok", "GitHub CLI", "installed and authenticated")
+      } catch {
+        check(
+          configHasGithubInsights ? "fail" : "warn",
+          "GitHub CLI",
+          configHasGithubInsights ? "not authenticated; run gh auth login" : "not authenticated (needed only for GitHub insights)"
+        )
+      }
+    } catch {
+      check(
+        configHasGithubInsights ? "fail" : "warn",
+        "GitHub CLI",
+        configHasGithubInsights ? "not found; install gh and run gh auth login" : "not found (needed only for GitHub insights)"
+      )
+    }
+
+    if (failures) process.exitCode = 1
+  })
 
 program
   .command("run")
@@ -233,4 +410,9 @@ program
     console.log(`Report written to ${destination}`)
   })
 
-await program.parseAsync()
+try {
+  await program.parseAsync()
+} catch (error) {
+  console.error(`Error: ${error instanceof Error ? error.message : String(error)}`)
+  process.exitCode = 1
+}

@@ -57,6 +57,18 @@ Generated analysis JSON and HTML reports belong in `reports/`; Git ignores that 
 
 ## Quick workflow
 
+To create a reusable report plan and check local prerequisites:
+
+```sh
+pnpm run repocrumbs init --repo owner/repo
+pnpm run repocrumbs doctor
+pnpm run repocrumbs run
+```
+
+`init` can infer the repository from the current checkout's `origin`. It includes GitHub PR reports by default; pass `--local-only` for a Git-only plan. See [Get Started](docs/GET_STARTED.md) for GitHub authentication and plan options.
+
+For a lower-level collect/analyze/render workflow:
+
 ```sh
 pnpm run repocrumbs collect git \
   --repo /path/to/checkout \

@@ -9,11 +9,26 @@
 
 ## Install
 
-Install pnpm using the [official instructions](https://pnpm.io/installation), selecting version 12.23.0, then install the locked dependencies:
+The npm package is being prepared for its first public release. Once published, install the CLI globally with:
+
+```sh
+npm install --global repocrumbs
+```
+
+For now, to run from a source checkout, install pnpm using the [official instructions](https://pnpm.io/installation), selecting version 12.23.0, then install the locked dependencies:
 
 ```sh
 pnpm install --frozen-lockfile
 ```
+
+Create a starter plan from the current checkout's `origin` (or pass `--repo OWNER/REPO`), then validate the local setup:
+
+```sh
+pnpm run repocrumbs init
+pnpm run repocrumbs doctor
+```
+
+The generated plan includes code-lifecycle, code-hotspot, PR-flow, and review-feedback reports. GitHub-backed reports use the last 90 days by default and require `gh auth login`. Pass `--start` and `--end` to choose a different range. Use `--local-only` to create a Git-only plan. `init` will not overwrite an existing config unless `--force` is passed.
 
 ## Run a saved report plan
 

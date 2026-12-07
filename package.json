@@ -1,18 +1,42 @@
 {
   "name": "repocrumbs",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "description": "Collect repository history and generate local RepoCrumbs analyses",
   "engines": {
     "node": ">=22.5.0"
   },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jumace/repocrumbs.git"
+  },
+  "homepage": "https://jumace.github.io/repocrumbs/",
+  "bugs": {
+    "url": "https://github.com/Jumace/repocrumbs/issues"
+  },
+  "keywords": [
+    "github",
+    "repository",
+    "analytics",
+    "cli",
+    "code-history"
+  ],
+  "files": [
+    "dist/",
+    "LICENSE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc",
     "lint": "oxlint",
     "test": "vitest run",
-    "repocrumbs": "tsx src/repo-cli.ts"
+    "repocrumbs": "tsx src/repo-cli.ts",
+    "prepack": "pnpm build"
   },
   "bin": {
     "repocrumbs": "dist/repo-cli.js"
