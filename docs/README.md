@@ -9,6 +9,7 @@ The same Markdown pages are synced into the [published RepoCrumbs documentation 
 - [Project Background](PROJECT_BACKGROUND.md)
 - [Architecture](ARCHITECTURE.md)
 - [Glossary](GLOSSARY.md)
+- [Future metrics: development workflows and AI](FUTURE-METRICS.md) — quick overview and detailed collection/measurement plan.
 - [Testing](TESTING.md)
 - [Contributing](CONTRIBUTE.md)
 - [Deployment](DEPLOYMENT.md)

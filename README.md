@@ -44,6 +44,7 @@ This is an early-stage project under active development, not a stable analytics 
 - [Project Background](docs/PROJECT_BACKGROUND.md) — the idea and goals.
 - [Architecture](docs/ARCHITECTURE.md) — data flow, modules, and design decisions.
 - [Glossary](docs/GLOSSARY.md) — project terms and metric definitions.
+- [Future Metrics](docs/FUTURE-METRICS.md) — quick overview and detailed proposals for workflow and AI-impact measurement.
 - [Testing](docs/TESTING.md) — run and extend tests.
 - [Contributing](docs/CONTRIBUTE.md) — development workflow.
 - [Deployment](docs/DEPLOYMENT.md) — packaging and runtime requirements.
