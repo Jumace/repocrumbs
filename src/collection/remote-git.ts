@@ -60,7 +60,7 @@ async function localRefs(repositoryPath: string, branches: GitHistoryOptions["br
   }
   const selected = Array.isArray(branches)
     ? branches
-    : [await advertisedDefaultBranch(await localGit(repositoryPath, ["remote", "get-url", "origin"])).catch((error) => {
+    : [await advertisedDefaultBranch((await localGit(repositoryPath, ["remote", "get-url", "origin"])).trim()).catch((error) => {
         throw new Error(`Cannot resolve the default branch from this checkout: ${error instanceof Error ? error.message : String(error)}`)
       })]
   const refs: string[] = []
